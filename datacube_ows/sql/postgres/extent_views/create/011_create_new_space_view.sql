@@ -16,19 +16,23 @@ eo3_ranges as
   (metadata #>> '{extent, lat, end}') as lat_end,
   (metadata #>> '{extent, lon, begin}') as lon_begin,
   (metadata #>> '{extent, lon, end}') as lon_end,
-  ST_Transform(
-    ST_SetSRID(
-      ST_GeomFromGeoJSON(
-        metadata #>> '{geometry}'),
-        substr(
-          metadata #>> '{crs}',6)::integer
-        ),
-        4326
-      ) as valid_geom
+  -- Reproject the native geometry only when the CRS is an EPSG code. For WKT/PROJ
+  -- string CRSs (e.g. MODIS Sinusoidal) substr(crs, 6)::integer cannot parse an
+  -- SRID, so fall back to NULL and let the lat/lon extent branch below cover them.
+  CASE WHEN upper(substr(metadata #>> '{crs}', 1, 5)) = 'EPSG:' THEN
+    ST_Transform(
+      ST_SetSRID(
+        ST_GeomFromGeoJSON(
+          metadata #>> '{geometry}'),
+          substr(
+            metadata #>> '{crs}',6)::integer
+          ),
+          4326
+        )
+  ELSE NULL END as valid_geom
    from agdc.dataset where
       metadata_type_ref in (select id from metadata_lookup where name='eo3')
       and archived is null
-      and upper(substr(metadata #>> '{crs}', 1, 5)) = 'EPSG:'
   ),
 -- This is eo spatial (Uses ALOS-PALSAR over Africa as a sample product)
 eo_corners as
