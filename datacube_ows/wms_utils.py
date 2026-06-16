@@ -97,15 +97,6 @@ def _get_geobox(cfg: OWSConfig, args, crs: CRS) -> GeoBox:
     if minx == maxx or miny == maxy:
         raise WMSException("Bounding box must enclose a non-zero area")
 
-    if crs.epsg == 3857 and (maxx < -13_000_000 or minx > 13_000_000):
-        # EPSG:3857 query AND closer to the anti-meridian than the prime meridian:
-        # re-project to epsg:3832 (Pacific Web-Mercator)
-        ll = geom.point(x=minx, y=miny, crs=crs).to_crs("epsg:3832")
-        ur = geom.point(x=maxx, y=maxy, crs=crs).to_crs("epsg:3832")
-        minx, miny = ll.coords[0]
-        maxx, maxy = ur.coords[0]
-        crs = CRS("epsg:3832")
-
     return create_geobox(crs, minx, miny, maxx, maxy, width, height)
 
 
